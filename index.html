@@ -1,0 +1,736 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Yongbin • yongbin.dev</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+<style>
+    :root {
+        --bg-page: #0c0d15;
+        --bg-window: #1a1b26;
+        --bg-panel: #1f2335;
+        --bg-panel-2: #191b29;
+        --border: #2a2f45;
+        --text-primary: #c0caf5;
+        --text-comment: #565f89;
+        --text-dim: #7982a9;
+        --kw: #bb9af7;      /* keyword purple */
+        --str: #9ece6a;     /* string green */
+        --fn: #7dcfff;      /* function cyan */
+        --prop: #7aa2f7;    /* property blue */
+        --num: #ff9e64;     /* number orange */
+        --accent: #f7768e;  /* pink/red accent */
+        --radius: 18px;
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    body {
+        font-family: 'JetBrains Mono', monospace;
+        background:
+            radial-gradient(circle at 20% 0%, rgba(122, 162, 247, 0.12), transparent 50%),
+            radial-gradient(circle at 85% 100%, rgba(247, 118, 142, 0.10), transparent 45%),
+            var(--bg-page);
+        min-height: 100vh;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        padding: 24px 12px;
+        color: var(--text-primary);
+    }
+
+    .ide-wrapper {
+        width: 100%;
+        max-width: 480px;
+        position: relative;
+        transition: max-width 0.35s ease;
+    }
+
+    .ide-glow {
+        position: absolute;
+        inset: -2px;
+        background: linear-gradient(135deg, var(--kw), var(--fn), var(--accent));
+        border-radius: calc(var(--radius) + 6px);
+        filter: blur(18px);
+        opacity: 0.22;
+        z-index: 0;
+    }
+
+    .ide-window {
+        position: relative;
+        z-index: 1;
+        background: var(--bg-window);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        overflow: hidden;
+        box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+    }
+
+    /* Title bar */
+    .titlebar {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        padding: 14px 18px;
+        background: var(--bg-panel-2);
+        border-bottom: 1px solid var(--border);
+    }
+    .traffic { display: flex; gap: 8px; }
+    .dot { width: 11px; height: 11px; border-radius: 50%; }
+    .dot.red { background: var(--accent); }
+    .dot.amber { background: var(--num); }
+    .dot.green { background: var(--str); }
+
+    .tab {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        background: var(--bg-window);
+        border: 1px solid var(--border);
+        border-bottom: none;
+        padding: 6px 14px;
+        border-radius: 8px 8px 0 0;
+        font-size: 12px;
+        color: var(--text-dim);
+        margin-bottom: -15px;
+    }
+    .tab i { color: var(--fn); font-size: 11px; }
+    .tab b { color: var(--text-primary); font-weight: 600; }
+
+    /* Editor Body */
+    .editor { padding: 22px 18px 26px 14px; }
+
+    .line { display: flex; gap: 14px; min-height: 22px; }
+    .ln {
+        flex: 0 0 22px;
+        text-align: right;
+        color: var(--text-comment);
+        font-size: 11px;
+        user-select: none;
+        opacity: 0.7;
+        padding-top: 2px;
+    }
+    .code {
+        font-size: 13px;
+        line-height: 1.65;
+        white-space: pre-wrap;
+        word-break: break-word;
+    }
+
+    .comment { color: var(--text-comment); }
+    .kw { color: var(--kw); }
+    .fn { color: var(--fn); }
+    .prop { color: var(--prop); }
+    .str { color: var(--str); }
+    .num { color: var(--num); }
+    .punc { color: var(--text-dim); }
+
+    /* Avatar Block */
+    .avatar-line { padding: 10px 0 14px 0; }
+    .avatar-frame {
+        position: relative;
+        width: 90px;
+        height: 90px;
+        border-radius: 16px;
+        padding: 3px;
+        background: linear-gradient(135deg, var(--kw), var(--fn));
+        box-shadow: 0 10px 26px rgba(125, 207, 255, 0.18);
+        transition: transform 0.3s ease;
+    }
+    .avatar-frame:hover { transform: translateY(-3px) rotate(-1deg); }
+    .avatar-frame img {
+        width: 100%;
+        height: 100%;
+        border-radius: 13px;
+        object-fit: cover;
+        display: block;
+        background: var(--bg-panel);
+    }
+    .status-dot {
+        position: absolute;
+        bottom: -5px;
+        right: -5px;
+        width: 16px;
+        height: 16px;
+        background: var(--str);
+        border: 3px solid var(--bg-window);
+        border-radius: 50%;
+        box-shadow: 0 0 10px rgba(158, 206, 106, 0.8);
+    }
+    .status-dot::after {
+        content: '';
+        position: absolute;
+        inset: -3px;
+        border-radius: 50%;
+        border: 1.5px solid var(--str);
+        animation: pulse-ring 2.2s ease-out infinite;
+    }
+    @keyframes pulse-ring {
+        0% { transform: scale(0.8); opacity: 0.8; }
+        100% { transform: scale(1.8); opacity: 0; }
+    }
+
+    .cursor {
+        display: inline-block;
+        width: 7px;
+        height: 15px;
+        background: var(--accent);
+        margin-left: 2px;
+        animation: blink 1s step-end infinite;
+        vertical-align: middle;
+    }
+    @keyframes blink { 50% { opacity: 0; } }
+
+ /* Section Headings */
+.sec {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        margin: 28px 0 14px 14px;
+        color: var(--text-comment);
+        font-size: 11.5px;
+        font-weight: 700;
+        letter-spacing: 1.2px;
+        text-transform: uppercase;
+    }
+    .sec::before {
+        content: '//';
+        color: var(--kw);
+        font-weight: 800;
+    }
+    .sec::after {
+        content: '';
+        flex: 1;
+        height: 1px;
+        background: linear-gradient(90deg, var(--border), rgba(42, 47, 69, 0.1));
+    }
+
+    /* ===== Connect Cards ===== */
+    .connect-list {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        padding: 0 14px;
+    }
+    .call {
+        position: relative;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        background: linear-gradient(145deg, rgba(31, 35, 53, 0.85), rgba(25, 27, 41, 0.65));
+        border: 1px solid rgba(42, 47, 69, 0.8);
+        border-radius: 12px;
+        padding: 12px 16px;
+        text-decoration: none;
+        font-size: 13px;
+        color: var(--text-primary);
+        backdrop-filter: blur(10px);
+        overflow: hidden;
+        transition: all 0.28s cubic-bezier(0.4, 0, 0.2, 1);
+        cursor: pointer;
+    }
+    .call::before {
+        content: '';
+        position: absolute;
+        left: 0;
+        top: 0;
+        bottom: 0;
+        width: 3px;
+        background: linear-gradient(180deg, var(--fn), var(--kw));
+        opacity: 0;
+        transition: opacity 0.25s ease;
+    }
+    .call:hover {
+        border-color: rgba(125, 207, 255, 0.4);
+        background: linear-gradient(145deg, rgba(31, 35, 53, 0.98), rgba(25, 27, 41, 0.9));
+        transform: translateX(6px) translateY(-1px);
+        box-shadow: 0 8px 24px -6px rgba(0, 0, 0, 0.5), 0 0 15px -3px rgba(125, 207, 255, 0.15);
+    }
+    .call:hover::before { opacity: 1; }
+    .call i {
+        color: var(--fn);
+        font-size: 17px;
+        width: 22px;
+        text-align: center;
+        transition: transform 0.25s ease, color 0.25s ease;
+    }
+    .call:hover i {
+        color: var(--accent);
+        transform: scale(1.18);
+    }
+    .call .fname {
+        color: var(--fn);
+        font-weight: 600;
+        transition: color 0.2s ease;
+    }
+    .call:hover .fname { color: #a0e9fd; }
+    .call .arg { color: var(--str); }
+    .call .arrow {
+        margin-left: auto;
+        color: var(--text-comment);
+        font-size: 13px;
+        font-weight: 700;
+        transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1), color 0.2s ease;
+    }
+    .call:hover .arrow {
+        transform: translate(3px, -3px) scale(1.15);
+        color: var(--fn);
+    }
+    /* Project Cards */
+    .projects-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 0 14px;
+}
+
+.project-card {
+    position: relative;
+    background: linear-gradient(145deg, rgba(31, 35, 53, 0.85), rgba(25, 27, 41, 0.65));
+    border: 1px solid rgba(42, 47, 69, 0.8);
+    border-radius: 14px;
+    padding: 15px 16px;
+    text-decoration: none;
+    color: inherit;
+    backdrop-filter: blur(10px);
+    overflow: hidden;
+    transition: all 0.28s cubic-bezier(0.4, 0, 0.2, 1);
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+/* Subtle glowing line on hover */
+.project-card::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 3px;
+    background: linear-gradient(180deg, var(--kw), var(--fn));
+    opacity: 0;
+    transition: opacity 0.25s ease;
+}
+
+.project-card:hover {
+    border-color: rgba(187, 154, 247, 0.45);
+    background: linear-gradient(145deg, rgba(31, 35, 53, 0.98), rgba(25, 27, 41, 0.9));
+    transform: translateY(-3px) translateX(2px);
+    box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.5), 
+                0 0 18px -4px rgba(187, 154, 247, 0.2);
+}
+
+.project-card:hover::before {
+    opacity: 1;
+}
+
+.project-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+}
+
+.project-title {
+    color: var(--text-primary);
+    font-size: 13.5px;
+    font-weight: 700;
+    letter-spacing: 0.2px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    transition: color 0.2s ease;
+}
+
+.project-title i {
+    color: var(--fn);
+    font-size: 14px;
+    transition: transform 0.25s ease, color 0.25s ease;
+}
+
+.project-card:hover .project-title {
+    color: var(--kw);
+}
+
+.project-card:hover .project-title i {
+    color: var(--accent);
+    transform: scale(1.15);
+}
+
+.project-tag {
+    font-size: 10.5px;
+    font-weight: 600;
+    font-family: inherit;
+    color: var(--num);
+    background: rgba(255, 158, 100, 0.12);
+    border: 1px solid rgba(255, 158, 100, 0.25);
+    padding: 3px 9px;
+    border-radius: 20px;
+    letter-spacing: 0.3px;
+    white-space: nowrap;
+}
+
+.project-desc {
+    color: var(--text-dim);
+    font-size: 12px;
+    line-height: 1.5;
+    margin-top: 2px;
+    transition: color 0.2s ease;
+}
+
+.project-card:hover .project-desc {
+    color: var(--text-primary);
+}
+
+/* Desktop Grid Support */
+@media (min-width: 768px) {
+    .projects-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 14px;
+    }
+}
+    /* Skills Chips */
+   .skills-line {
+    padding: 4px 14px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+}
+
+.chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: linear-gradient(145deg, rgba(31, 35, 53, 0.9), rgba(25, 27, 41, 0.7));
+    border: 1px solid rgba(122, 162, 247, 0.18);
+    color: var(--text-primary);
+    padding: 7px 13px;
+    border-radius: 9px;
+    font-size: 12.5px;
+    font-weight: 500;
+    letter-spacing: 0.3px;
+    cursor: default;
+    position: relative;
+    overflow: hidden;
+    backdrop-filter: blur(8px);
+    transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.chip::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: -100%;
+    width: 100%;
+    height: 100%;
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.08), transparent);
+    transition: left 0.5s ease;
+}
+
+.chip i {
+    color: var(--fn);
+    font-size: 13px;
+    transition: transform 0.25s ease, color 0.25s ease;
+}
+
+.chip:hover {
+    border-color: var(--fn);
+    background: rgba(31, 35, 53, 1);
+    color: var(--str);
+    transform: translateY(-3px);
+    box-shadow: 0 6px 16px rgba(125, 207, 255, 0.2), 
+                inset 0 0 10px rgba(125, 207, 255, 0.05);
+}
+
+.chip:hover::before {
+    left: 100%;
+}
+
+.chip:hover i {
+    color: var(--accent);
+    transform: rotate(8deg) scale(1.15);
+}
+
+    /* Info Grid */
+    .info-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+        padding: 0 14px;
+    }
+    .info-card {
+        background: var(--bg-panel);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 12px 14px;
+        text-decoration: none;
+        color: inherit;
+        transition: all 0.2s ease;
+    }
+    .info-card:hover { border-color: var(--prop); background: var(--bg-panel-2); transform: translateY(-2px); }
+    .info-card .k { color: var(--prop); font-size: 11px; }
+    .info-card .v { color: var(--str); font-size: 12px; margin-top: 4px; }
+
+    /* Star Button */
+    .star-btn {
+        margin: 22px 14px 4px 14px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 9px;
+        background: transparent;
+        border: 1.5px dashed var(--border);
+        border-radius: 10px;
+        padding: 12px;
+        color: var(--accent);
+        font-family: inherit;
+        font-size: 12.5px;
+        cursor: pointer;
+        transition: all 0.2s ease;
+        width: calc(100% - 28px);
+    }
+    .star-btn:hover { border-color: var(--accent); background: rgba(247, 118, 142, 0.06); }
+    .star-btn.liked i { transform: scale(1.25); color: var(--num); }
+
+    /* Toast Notification */
+    .toast {
+        position: fixed;
+        bottom: 25px;
+        left: 50%;
+        transform: translateX(-50%) translateY(50px);
+        background: var(--str);
+        color: #0c0d15;
+        padding: 9px 18px;
+        border-radius: 20px;
+        font-size: 12px;
+        font-weight: 700;
+        opacity: 0;
+        pointer-events: none;
+        transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+        z-index: 999;
+        box-shadow: 0 10px 25px rgba(0,0,0,0.4);
+    }
+    .toast.show {
+        opacity: 1;
+        transform: translateX(-50%) translateY(0);
+    }
+
+    .footer-note {
+        text-align: center;
+        color: var(--text-comment);
+        font-size: 11px;
+        padding: 16px 14px 20px 14px;
+    }
+
+    /* Desktop Layout */
+    @media (min-width: 768px) {
+        body { padding: 40px 24px; }
+        .ide-wrapper { max-width: 760px; }
+        .editor { padding: 30px 26px 34px 22px; }
+        .code { font-size: 13.5px; }
+        .connect-list { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+        .projects-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    }
+</style>
+</head>
+<body>
+
+<div id="toast" class="toast">Copied to clipboard! ✓</div>
+
+<div class="ide-wrapper">
+    <div class="ide-glow"></div>
+    <div class="ide-window">
+
+        <div class="titlebar">
+            <div class="traffic">
+                <span class="dot red"></span>
+                <span class="dot amber"></span>
+                <span class="dot green"></span>
+            </div>
+            <div class="tab"><i class="fa-brands fa-js"></i><b>profile.js</b></div>
+        </div>
+
+        <div class="editor">
+
+            <div class="line"><span class="ln">1</span><span class="code comment">// yongbin.dev — personal profile</span></div>
+            <div class="line"><span class="ln">2</span><span class="code"></span></div>
+            <div class="line"><span class="ln">3</span><span class="code"><span class="kw">import</span> <span class="punc">{</span> Profile <span class="punc">}</span> <span class="kw">from</span> <span class="str">'./core'</span><span class="punc">;</span></span></div>
+            <div class="line"><span class="ln">4</span><span class="code"></span></div>
+
+            <div class="line avatar-line">
+                <span class="ln">5</span>
+                <div class="avatar-frame">
+                    <img src="bin.jpg" alt="Yongbin" onerror="this.onerror=null; this.src='https://ui-avatars.com/api/?name=Yongbin&background=1a1b26&color=7dcfff&size=256&bold=true';">
+                    <span class="status-dot" title="Available"></span>
+                </div>
+            </div>
+
+            <div class="line"><span class="ln">6</span><span class="code"></span></div>
+            <div class="line"><span class="ln">7</span><span class="code"><span class="kw">const</span> developer <span class="punc">=</span> <span class="punc">{</span></span></div>
+            <div class="line"><span class="ln">8</span><span class="code">&nbsp;&nbsp;<span class="prop">name</span><span class="punc">:</span> <span class="str">'Yongbin'</span><span class="punc">,</span></span></div>
+            <div class="line"><span class="ln">9</span><span class="code">&nbsp;&nbsp;<span class="prop">age</span><span class="punc">:</span> <span class="num">21</span><span class="punc">,</span></span></div>
+            <div class="line"><span class="ln">10</span><span class="code">&nbsp;&nbsp;<span class="prop">role</span><span class="punc">:</span> <span class="str" id="typing-role">'Frontend Developer'</span><span class="cursor"></span><span class="punc">,</span></span></div>
+            <div class="line"><span class="ln">11</span><span class="code">&nbsp;&nbsp;<span class="prop">major</span><span class="punc">:</span> <span class="str">'Information Technology'</span><span class="punc">,</span></span></div>
+            <div class="line"><span class="ln">12</span><span class="code">&nbsp;&nbsp;<span class="prop">university</span><span class="punc">:</span> <span class="str">'RULE'</span><span class="punc">,</span></span></div>
+            <div class="line"><span class="ln">13</span><span class="code">&nbsp;&nbsp;<span class="prop">bio</span><span class="punc">:</span> <span class="str">'Simplifying digital experiences through code & UI.'</span><span class="punc">,</span></span></div>
+            <div class="line"><span class="ln">14</span><span class="code"><span class="punc">};</span></span></div>
+
+            <!-- Resume Download Section -->
+            <div class="sec">// getResume()</div>
+            <div class="connect-list">
+                <a href="nguon-yongbin.pdf" download class="call" style="border-color: var(--accent);">
+                    <i class="fa-solid fa-file-arrow-down" style="color: var(--accent);"></i>
+                    <span><span class="fname" style="color: var(--accent);">downloadCV</span><span class="punc">(</span><span class="arg">'Yongbin_CV.pdf'</span><span class="punc">)</span></span>
+                    <span class="arrow">↓</span>
+                </a>
+            </div>
+
+            <!-- Social Connections -->
+            <div class="sec">// connect()</div>
+            <div class="connect-list">
+                <a href="https://www.facebook.com/share/1E7CxGNckH/?mibextid=wwXIfr" target="_blank" rel="noopener noreferrer" class="call">
+                    <i class="fa-brands fa-facebook"></i>
+                    <span><span class="fname">facebook</span><span class="punc">(</span><span class="arg">'share'</span><span class="punc">)</span></span>
+                    <span class="arrow">↗</span>
+                </a>
+                <a href="https://instagram.com/yong_binn19" target="_blank" rel="noopener noreferrer" class="call">
+                    <i class="fa-brands fa-instagram"></i>
+                    <span><span class="fname">instagram</span><span class="punc">(</span><span class="arg">'@yong_binn19'</span><span class="punc">)</span></span>
+                    <span class="arrow">↗</span>
+                </a>
+                <a href="https://t.me/yong90123" target="_blank" rel="noopener noreferrer" class="call">
+                    <i class="fa-brands fa-telegram"></i>
+                    <span><span class="fname">telegram</span><span class="punc">(</span><span class="arg">'@yong90123'</span><span class="punc">)</span></span>
+                    <span class="arrow">↗</span>
+                </a>
+                <a href="https://www.tiktok.com/@forget19200" target="_blank" rel="noopener noreferrer" class="call">
+                    <i class="fa-brands fa-tiktok"></i>
+                    <span><span class="fname">tiktok</span><span class="punc">(</span><span class="arg">'@forget19200'</span><span class="punc">)</span></span>
+                    <span class="arrow">↗</span>
+                </a>
+            </div>
+
+            <!-- Projects Showcase -->
+            <div class="sec">// projects[]</div>
+            <div class="projects-grid">
+                <div class="project-card">
+                    <div class="project-top">
+                        <span class="project-title"><i class="fa-solid fa-mobile-screen"></i> portfolio-app</span>
+                        <span class="project-tag">HTML/CSS/JS</span>
+                    </div>
+                    <div class="project-desc">Interactive mobile & desktop IDE themed personal web profile.</div>
+                </div>
+                <div class="project-card">
+                    <div class="project-top">
+                        <span class="project-title"><i class="fa-solid fa-graduation-cap"></i> rule-student-portal</span>
+                        <span class="project-tag">UI Concept</span>
+                    </div>
+                    <div class="project-desc">Modern course schedule and grades dashboard concept for RULE students.</div>
+                </div>
+            </div>
+
+            <!-- Skills -->
+            <div class="sec">// skills[]</div>
+            <div class="skills-line">
+                <span class="chip"><i class="fa-brands fa-html5"></i>'HTML5'</span>
+                <span class="chip"><i class="fa-brands fa-css3-alt"></i>'CSS3'</span>
+                <span class="chip"><i class="fa-brands fa-js"></i>'JavaScript'</span>
+                <span class="chip"><i class="fa-brands fa-figma"></i>'UX/UI'</span>
+                <span class="chip"><i class="fa-brands fa-python"></i>'Python'</span>
+                <span class="chip"><i class="fa-solid fa-database"></i>'SQL'</span>
+                <span class="chip"><i class="fa-brands fa-github"></i>'Git'</span>
+                <span class="chip"><i class="fa-brands fa-microsoft"></i>'Office'</span>
+                
+            </div>
+
+            <!-- Info & Quick Copy -->
+            <div class="sec">// info & quick-copy</div>
+            <div class="info-grid">
+                <div class="info-card" onclick="copyText('RULE University - IT Major', 'University Info')">
+                    <div class="k">major (click to copy)</div>
+                    <div class="v">'IT — RULE'</div>
+                </div>
+                <div class="info-card" onclick="copyText('https://t.me/yong90123', 'Telegram Link')">
+                    <div class="k">telegram (click to copy)</div>
+                    <div class="v">'@yong90123'</div>
+                </div>
+            </div>
+
+            <!-- Star Action -->
+            <button class="star-btn" id="star-btn" onclick="addLike()">
+                <i class="fa-solid fa-star"></i>
+                <span id="star-text">git commit -m "star this profile" · 489</span>
+            </button>
+
+            <div class="footer-note">// end of file — thanks for scrolling</div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // Typing Animation Effect
+    const roles = ["'Frontend Developer'", "'RULE IT Student'", "'UI/UX Enthusiast'", "'Tech Explorer'"];
+    let roleIndex = 0;
+    let charIndex = 0;
+    let isDeleting = false;
+    const typingElement = document.getElementById("typing-role");
+
+    function typeEffect() {
+        const currentRole = roles[roleIndex];
+        if (isDeleting) {
+            typingElement.innerText = currentRole.substring(0, charIndex - 1);
+            charIndex--;
+        } else {
+            typingElement.innerText = currentRole.substring(0, charIndex + 1);
+            charIndex++;
+        }
+
+        let speed = isDeleting ? 40 : 80;
+
+        if (!isDeleting && charIndex === currentRole.length) {
+            speed = 1800; // Pause at full text
+            isDeleting = true;
+        } else if (isDeleting && charIndex === 0) {
+            isDeleting = false;
+            roleIndex = (roleIndex + 1) % roles.length;
+            speed = 400;
+        }
+
+        setTimeout(typeEffect, speed);
+    }
+    document.addEventListener("DOMContentLoaded", typeEffect);
+
+    // Click to Copy Function with Toast
+    function copyText(text, label) {
+        navigator.clipboard.writeText(text).then(() => {
+            const toast = document.getElementById("toast");
+            toast.innerText = `${label} copied! ✓`;
+            toast.classList.add("show");
+            setTimeout(() => toast.classList.remove("show"), 2200);
+        });
+    }
+
+    // Like / Star Button Logic
+    let likesCount = 489;
+    let isLiked = false;
+
+    function addLike() {
+        if (isLiked) return;
+        likesCount++;
+        document.getElementById('star-text').innerText = `git commit -m "starred ✓" · ${likesCount}`;
+        const btn = document.getElementById('star-btn');
+        btn.classList.add('liked');
+        isLiked = true;
+    }
+</script>
+</body>
+</html>
